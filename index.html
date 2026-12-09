@@ -4250,7 +4250,9 @@ window.resetCardTimer = function (exId) {
   const fullSec = t.phase === "exec" ? t.workSec : t.restSec;
   if (t.completed) {
     t.completed = false;
-    t.doneSets = Math.max(0, t.totalSets - 1);
+    if (t.doneSets >= t.totalSets) {
+      t.doneSets = Math.max(0, t.totalSets - 1);
+    }
     t.remaining = fullSec;
   } else if (t.remaining !== fullSec) {
     t.remaining = fullSec;
@@ -4268,7 +4270,9 @@ window.finishCardExercise = function (exId) {
   t.running = false;
   t.endAt = null;
   t.lastBeepSec = null;
-  t.doneSets = t.totalSets;
+  if (!t.doneSets || t.doneSets <= 0) {
+    t.doneSets = t.totalSets;
+  }
   t.completed = true;
   playTimerBeep("finish");
   persistLiveTimersToStorage();
@@ -5480,7 +5484,7 @@ async function renderWorkout() {
                   <div id="tseries_${escapeHtml(ex.id)}" class="series-dots-row" onclick="cycleCardSetDot('${escapeHtml(ex.id)}')" title="Toque para ajustar séries manualmente">
                     ${buildSeriesDotsHtml(t)}
                   </div>
-                  ${t.completed ? `<span class="done-pill">✓ Concluído</span>` : ""}
+                  ${t.completed ? `<span class="done-pill">✓ Concluído${t.doneSets < t.totalSets ? ` (${t.doneSets}/${t.totalSets})` : ""}</span>` : ""}
                 </div>
               </div>
 
@@ -5529,7 +5533,7 @@ async function renderWorkout() {
             <div id="tseries_${escapeHtml(blockKey)}" class="series-dots-row" onclick="cycleCardSetDot('${escapeHtml(blockKey)}')" title="Toque para ajustar voltas manualmente">
               ${buildSeriesDotsHtml(blockTimer)}
             </div>
-            ${blockTimer.completed ? `<span class="done-pill">✓ Bloco Concluído</span>` : ""}
+            ${blockTimer.completed ? `<span class="done-pill">✓ Bloco Concluído${blockTimer.doneSets < blockTimer.totalSets ? ` (${blockTimer.doneSets}/${blockTimer.totalSets})` : ""}</span>` : ""}
           </div>
         </div>
       </div>` : ""}
@@ -6327,11 +6331,19 @@ async function finishWorkout(retroactive = false) {
     workoutNameToSave = `Cardio · ${mod.label} (${lvlObj.title})`;
   }
 
+  const setsDoneMap = {};
+  Object.entries(state.cardTimers || {}).forEach(([k, v]) => {
+    if (v && v.doneSets > 0 && v.mode !== "mini_exec") {
+      setsDoneMap[k] = `${v.doneSets}/${v.totalSets}`;
+    }
+  });
+
   const completedMeta = {
     duration_min: durationMin,
     srpe_load: Math.round((durationMin + cardioMin) * rpe),
     readiness: state.sessionReadiness,
     entries: { ...state.currentEntries },
+    sets_done: setsDoneMap,
     skipped: Array.from(state.skippedIds),
     completed: getAllExercises(workout).filter((e) => !state.skippedIds.has(e.id)).map((e) => e.id)
   };
