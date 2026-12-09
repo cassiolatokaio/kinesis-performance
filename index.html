@@ -3827,7 +3827,7 @@ function parseCombinedBlockTiming(block) {
   };
 }
 
-const LIVE_TIMERS_STORAGE_KEY = "kinesis_live_timers_v1";
+const LIVE_TIMERS_STORAGE_KEY = "kinesis_live_timers_v2";
 let globalTimerTickerId = null;
 
 function persistLiveTimersToStorage() {
@@ -4142,9 +4142,9 @@ function tickAllCardTimers() {
           t.lastBeepSec = secLeft;
           playTimerBeep("tick");
         }
-        if (sid === activeSid) {
-          updateCardTimerDom(exId);
-        }
+      }
+      if (sid === activeSid) {
+        updateCardTimerDom(exId);
       }
     });
   });
@@ -4308,9 +4308,7 @@ function syncStudentDraftToCache(studentId) {
   state.skippedByStudent[studentId] = new Set(state.skippedIds);
   state.painByStudent[studentId] = [...state.painReports];
   state.entriesByStudent[studentId] = { ...state.currentEntries };
-  if (state.cardTimers && state.cardTimers !== state.cardTimersByStudent[studentId]) {
-    state.cardTimersByStudent[studentId] = state.cardTimers;
-  }
+  state.cardTimers = getStudentTimersMap(studentId);
   persistLiveTimersToStorage();
 }
 
@@ -4594,7 +4592,10 @@ async function enterApp() {
 
   hydrateLiveTimersFromStorage();
   if (isRealAdmin()) {
-    await getAllProfiles();
+    const profs = await getAllProfiles();
+    if (!profs.some((p) => p.id === state.selectedStudentId) && profs[0]) {
+      state.selectedStudentId = profs[0].id;
+    }
   }
   ensureActiveTimersRef();
   tickAllCardTimers();
@@ -5112,6 +5113,9 @@ async function renderWorkout() {
       state.selectedStudentId = profiles[0].id;
     }
     activePerson = profiles.find((s) => s.id === state.selectedStudentId) || profiles[0];
+    if (activePerson) {
+      state.cardTimers = getStudentTimersMap(activePerson.id);
+    }
     if (isAdmin()) {
       updateTopbarSwitcherLabel();
     }
